@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>共享前缀 A B C D，混合模型能跳过几个 token？</title><style>*{box-sizing:border-box}
+:root{--ink:#282c34;--copy:#424e47;--muted:#5d686d;--rule:#dce1e3;--line:#acbac5;--slate:#607d91;--blue:#edf2f5;--aqua:#e2eff0;--water:#91b6b9;--gold:#f9f5df;--sand:#cebf8c;--hatch:repeating-linear-gradient(135deg,#fcfbf7 0 4px,#dfdaca 4px 5px)}
+body{margin:0;background:white;color:var(--ink);font:15px/1.65 Inter,"Microsoft YaHei","Segoe UI",sans-serif}
+main{max-width:1240px;margin:auto;padding:46px 32px 40px}
+h1{font-size:28px;line-height:1.4;margin:0 0 9px;font-weight:650}p{margin:0}
+.intro{max-width:85ch;color:var(--copy);font-size:16px}.figure{margin-top:25px}
+h2,h3{font-size:15px;font-weight:650;margin:0}.figure>h2{margin-bottom:8px}
+.viz-controls{display:flex;align-items:center;gap:5px;border-block:1px solid var(--rule);padding:5px 0}
+button,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+.viz-controls button{width:34px;height:34px;display:grid;place-items:center;border:none;background:white;border-radius:6px;color:#405265}
+.viz-controls button:disabled{opacity:.3;cursor:default}.viz-controls button:enabled:hover,.mode:hover,.jump:hover{background:#e7eff3}
+.viz-controls svg{width:17px;height:17px}#play .icon-play{fill:currentColor}
+#play .icon-pause,#play[aria-label="暂停"] .icon-play{display:none}#play[aria-label="暂停"] .icon-pause{display:block}
+#scrub{flex:1;min-width:35px;accent-color:var(--slate);height:5px;margin:0 8px}
+#tick{min-width:4.4em;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.modes{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:15px 0 10px}
+.mode,.jump{border:1px solid var(--rule);border-radius:5px;background:white;font-size:13px;padding:5px 11px;line-height:1.5}
+.mode[aria-pressed=true]{border-color:#b4c6d0;background:#f0f4f7;color:#334c60;font-weight:650}
+.boards{display:grid;grid-template-columns:minmax(0,.98fr) minmax(0,1.05fr);gap:30px}.board{min-width:0}
+.board>h2{padding:11px 0 9px;border-bottom:1px solid var(--rule)}
+.board>h2 small{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
+.surface{padding:18px 0 14px}.block{padding:14px 16px;border:1px solid var(--rule);border-radius:8px;background:#fff}
+.block+.block{margin-top:10px}.cap{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:650;font-size:14px}.cap small,.sub,.legend{font-weight:400;font-size:12px;color:var(--muted)}.sub{margin:6px 0 0}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}.chip{border:1px solid #d5e3e2;background:#f1f6f6;border-radius:5px;padding:4px 9px;font-size:13px}
+.chip.absent{border:1px dashed #acbac5;background:white;color:var(--muted)}.chip.used{border:2px solid #6a8a90;padding:3px 8px;background:var(--aqua)}
+.chip.missing{background:var(--hatch);border:2px dashed #9b8b5e;padding:3px 8px}
+.readout{font-size:13px;color:var(--copy);min-height:1.7em}.readout strong{color:var(--ink)}
+.equations{border-block:1px solid var(--rule);padding:12px 0;margin:4px 0 0}
+.equations h3{margin-bottom:5px}.formula{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}.caption{font-size:14px;color:var(--copy);margin-top:3px;line-height:1.7}
+.foot{margin:15px 0 0;font-size:13px;color:var(--muted)}details{border-bottom:1px solid var(--rule);padding:10px 0;font-size:14px}
+details p{max-width:90ch;margin:8px 0 3px}summary{cursor:pointer;font-weight:600}footer{margin-top:18px;display:flex;gap:16px;flex-wrap:wrap;font-size:12px}a{color:#466778;text-underline-offset:3px}
+.matrix{display:grid;grid-template-columns:56px repeat(5,minmax(0,1fr));gap:7px 6px;align-items:stretch}
+.rowname{align-self:center;font-size:12px;color:var(--muted)}.tok{position:relative;border:1px solid var(--rule);border-radius:5px;background:white;padding:4px 1px;text-align:center;line-height:1.4;font-size:16px;font-weight:650}
+.tok small{display:block;font-size:11px;font-weight:400}.tok.match,.tok.skip{background:var(--aqua);border-color:#a7c9cb}:root{--replay-gold-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201%201%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22pin-gold%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23f9f5df%22%2F%3E%3Cstop%20offset%3D%2230%25%22%20stop-color%3D%22%23fffef8%22%2F%3E%3Cstop%20offset%3D%2265%25%22%20stop-color%3D%22%23f9f5df%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23eadfb1%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221%22%20height%3D%221%22%20fill%3D%22url(%23pin-gold)%22%2F%3E%3C%2Fsvg%3E");--replay-gold-line:#cfc394}
+.tok.replay,.chip.rebuilt{background:var(--gold) var(--replay-gold-image) center / 100% 100% no-repeat;border:2px solid var(--replay-gold-line)}
+.tok.replay{padding:3px 0}.chip.rebuilt{padding:3px 8px}
+.chip.rebuilt.reading{border-color:#a09367}
+.chip.new-kv{background:var(--aqua);border-color:#a7c9cb}.tok.new{background:#edf0f6;border-color:#b8c4d0}.tok.now{outline:2px solid var(--slate);outline-offset:1px}
+.tok.cut:after{content:"";position:absolute;right:-5px;top:-4px;bottom:-4px;border-right:2px dashed var(--slate)}.tok.start:before{content:"";position:absolute;left:-5px;top:-4px;bottom:-4px;border-left:2px dashed var(--slate)}
+.tokenline{display:flex;gap:4px;margin:11px 0 5px}.tokenline .tok{flex:1;min-width:0;font-size:14px}.tokenline .tok small{font-size:10px}.tokenline .pending{color:#79828b;background:#fafafa}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.metric{border-top:2px solid var(--line);padding:7px 0}.metric:nth-child(1){border-color:var(--water)}.metric:nth-child(2){border-color:var(--sand)}.metric span{display:block;font-size:12px;color:var(--muted)}.metric b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}.metric small{font-size:11px;font-weight:400}
+.pagegroup{margin:12px 0 6px}.pagetrack{display:flex;gap:0;height:32px;margin:5px 0;max-width:100%}
+.page{display:flex;position:relative;border:1px solid #9aaab3;background:var(--hatch);min-width:0;border-radius:3px;overflow:hidden}.page+.page{border-left:2px solid #788c98}
+.fill{height:100%;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;background:var(--aqua);font-size:12px;font-weight:600;white-space:nowrap}.statefill{background:var(--gold)}
+.key{display:inline-block;width:13px;height:10px;border:1px solid #aab8bc;vertical-align:middle;margin:0 3px 2px 0}.key.kv{background:var(--aqua)}.key.state{background:var(--gold)}.key.hole{background:var(--hatch)}.legend{display:flex;gap:14px;flex-wrap:wrap}.pool{display:flex;height:24px;margin:8px 0;border:1px solid #9eacb4;border-radius:4px;overflow:hidden;background:white}.pool i{display:block}.budgetUsed{background:var(--aqua)}.budgetWaste{background:var(--hatch)}.poolnote{font-size:13px;color:var(--copy)}
+.jumpbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:6px 0}.jump{font-size:12px;padding:3px 8px}.jump[aria-current=step]{background:var(--blue);border-color:var(--line)}
+@media(prefers-reduced-motion:no-preference){.focusIn{animation:arrive .32s ease-out}@keyframes arrive{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:none}}}
+@media(max-width:850px){main{padding:25px 15px}.boards{gap:18px}h1{font-size:24px}.surface{padding-top:12px}.block{padding:10px}.matrix{grid-template-columns:43px repeat(5,minmax(0,1fr));gap:5px}.cap small{font-size:11px}}
+@media(max-width:700px){.boards{grid-template-columns:1fr;gap:0}.board>h2{padding-top:8px}.surface{padding-bottom:9px}.intro{font-size:14px}.figure{margin-top:17px}.formula{font-size:15px}.modes{padding:10px 0 5px}.mode{padding:4px 7px}.tokenline{gap:3px}.tokenline .tok{font-size:13px}.cap{gap:3px}.metrics{margin-top:8px}.block+.block{margin-top:6px}}
+.statechip{background:var(--gold);border-color:var(--sand)}.kvunit{height:100%;flex:1;display:grid;place-items:center;border-right:1px solid #bbd4d6}.kvunit:last-child{border:0}.lastunit{box-shadow:inset 0 -3px #709899}.poolblock{margin-top:12px}.source{font-size:12px;color:var(--muted)}.jumpbar{margin:10px 0 3px}.jumpbar:before{content:"跳到";font-size:12px;color:var(--muted);margin-right:2px}
+.budgetState{background:var(--gold)}.intro{text-wrap:pretty;max-width:100ch}</style><style>
+main button:is([data-mode],.mode)[aria-pressed="false"] { font-weight:400 }
+main button:is([data-mode],.mode)[aria-pressed="true"] { font-weight:700 }
+main .viz-head .viz-title,main .figure>h2 { font-size:16px; line-height:1.5; font-weight:700 }
+</style><style>
+/* Shared typography and interaction states for standalone and embedded lessons. */
+:root { --lesson-ink:#171717; --lesson-body:#262626; --lesson-muted:#606060; --lesson-ring:#607d91; }
+main h1 {font:700 28px/1.4 Inter,"Microsoft YaHei","Segoe UI",sans-serif;letter-spacing:0}
+main :is(.intro,.lead) {font-size:16px;line-height:1.75}
+main :is(.viz-head .viz-title,.figure>h2,.sequence-title) {font-size:16px;line-height:1.5;font-weight:700}
+main .sequence-title {margin:20px 0 8px}
+main :is(.board>h2,.twins .single>h2,.formulaBox h3,.equations h3) {font-size:15px;line-height:1.5;font-weight:700}
+main :is(button[data-mode],button.mode,nav button[role=tab]) {font-size:13px;line-height:1.5;font-weight:400;border:1px solid #dce1e3;border-radius:5px;background:white;padding:5px 10px}
+main :is(button[data-mode],button.mode,nav button[role=tab]):is([aria-pressed=true],[aria-selected=true]) {font-weight:700;background:#f0f4f7;border:1px solid #b4c6d0}
+main :is(.tokenStop,.token,.tok),main :is(.tokenStop,.token)>b {font-size:15px;font-weight:600}
+main :is(.tokenStop,.token,.tok) small {font-size:11px;font-weight:400}
+main :is(button.tokenStop,button.token,button.tok)[aria-current=step],main :is(button.tokenStop,button.token)[aria-current=step]>b {font-weight:700}
+main :is(button.tokenStop,button.token,button.tok)[aria-current=step] {outline:2px solid var(--lesson-ring);outline-offset:1px}
+main #timeline .colhead text {font-size:15px;font-weight:600}
+main #timeline .colhead[aria-current=step] text {font-weight:700}
+@layer reading-ink {
+ main :is(h1,h2,h3,h4,b,strong,.viz-head .viz-title,.formula) {color:var(--lesson-ink) !important}
+ main :is(.intro,.lead,button[data-mode],button.mode,nav button[role=tab]) {color:var(--lesson-body) !important}
+ main :is(button[data-mode],button.mode,nav button[role=tab],button.tokenStop,button.token,button.tok):is([aria-pressed=true],[aria-selected=true],[aria-current=step]) {color:var(--lesson-ink) !important}
+ main .colhead[aria-current=step] text {fill:var(--lesson-ink) !important}
+ main :is(.tok,.token,.tokenStop) small {color:var(--lesson-muted) !important}
+}
+@media(max-width:700px){main h1{font-size:23px}main :is(.intro,.lead){font-size:14px}}
+
+</style><style>
+
+main .matrix .tok:not(.now){font-weight:500}
+main .matrix button.tok.now{outline:none;border:2px solid #6a8a90;padding:3px 0;font-weight:700}
+main .matrix button.tok.now.replay{border-color:var(--replay-gold-line)}
+main .matrix button.tok.now:focus-visible{text-decoration:underline}
+
+</style><style>
+main .matrix button.tok.skip{background:#f1f6f6;border-color:#d5e3e2}
+main .matrix button.tok.new.now{background:#e2eff0}
+</style><style>
+main .matrix .tok.corresponding:not(.now){font-weight:700;background:#e2eff0;border:2px solid #6a8a90;padding:3px 0}
+.layer-note{padding:14px 0;border-bottom:1px solid var(--rule);font-size:14px}.layer-note h3{margin-bottom:4px}.state-path{margin:6px 0;font-weight:600}.state-path span{color:var(--muted);font-weight:400}
+.layer-inventory{display:grid;grid-template-columns:minmax(0,.98fr) minmax(0,1.05fr);gap:30px;margin:6px 0 14px}.layer-inventory .block{margin:0}
+#architecture{padding:12px 0 8px}#architecture svg{display:block;margin:auto;width:100%;max-width:364px;height:auto}
+#architecture text{font-family:inherit;fill:var(--ink);text-anchor:middle}.arch-name{font-size:16px;font-weight:600}.arch-note{font-size:13px}.arch-tag{font-size:14px;font-weight:600}
+.arch-node rect{stroke-width:1.5}.arch-swa rect{fill:#e2eff0;stroke:#9bbabe}.arch-mamba rect{fill:url(#arch-gold);stroke:#cfc394}.arch-store rect{fill:#f7f9fa;stroke:#acbac5}.arch-store.ready rect{fill:#f1f6f6;stroke:#90aeb1}.arch-store.missing rect{fill:#fcfaf6;stroke:#9b8b5e;stroke-dasharray:5 3}.arch-node.active rect{stroke:#6a8a90;stroke-width:2}.arch-wire{stroke:#97a4a8;stroke-width:1.6;fill:none;marker-end:url(#arch-arrow)}.arch-wire.flow{stroke:#58797f;stroke-width:2.2}.arch-wire.unavailable{stroke-dasharray:4 4}
+@media(max-width:850px){.layer-inventory{gap:18px}}@media(max-width:700px){.layer-inventory{grid-template-columns:1fr;gap:7px}#architecture svg{max-width:334px}}
+@media(min-width:701px){.board:has(>#right){display:flex;flex-direction:column}#right{flex:1;display:grid;align-content:center}}
+</style></head>
+<body><main><h1>共享前缀 A B C D，混合模型能跳过几个 token？</h1><p class="intro">旧请求是 A B C D Y，新请求是 A B C D X。共享前缀有 4 个 token。本例先算 SWA，再把这一位置的输出传给 Mamba；两层从同一边界续算。旧请求只留下场景中列出的 KV 和检查点。</p>
+<section class="figure" aria-label="逐 token 检查恢复边界"><h2>逐 token 检查恢复边界</h2><div class="viz-controls"><button id="play" class="viz-btn primary" aria-label="播放" title="播放"><svg class="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><svg class="icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg></button><button id="prev" class="viz-btn" aria-label="上一步" title="上一步"><svg class="icon-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" x2="18" y1="20" y2="4"/><polygon points="14,20 4,12 14,4"/></svg></button><button id="next" class="viz-btn" aria-label="下一步" title="下一步"><svg class="icon-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="6" y1="4" y2="20"/><polygon points="10,4 20,12 10,20"/></svg></button><button id="reset" class="viz-btn" aria-label="回到开头" title="回到开头"><svg class="icon-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button><input id="scrub" class="viz-scrub" type="range" min="0" step="1" aria-label="时间轴"><span id="tick" class="viz-tick"></span></div>
+<div class="modes" id="modes" role="group" aria-label="场景"></div>
+<div class="boards"><section class="board"><h2>混合模型架构 · SWA + Mamba</h2><div id="architecture"></div></section>
+<section class="board"><h2>边界之后，从哪个 token 算起？</h2><div id="right" class="surface"></div></section></div>
+<div id="left" class="layer-inventory"></div>
+<section class="equations" aria-live="polite"><h3 id="phase"></h3><p class="formula" id="formula"></p><p class="caption" id="caption"></p></section>
+</section>
+<section class="layer-note" aria-labelledby="layer-title"><h3 id="layer-title">什么情况下可以只补算 Mamba？</h3>
+<p>如果还保存了 <b>C、D 的 Mamba 层输入</b>，且引擎支持逐层补算，就能直接走这两步。</p>
+<p class="state-path">B 后检查点 <span>→ 用 C 的层输入 →</span> C 后状态 <span>→ 用 D 的层输入 →</span> D 后状态</p>
+<p>接着算 X 时，SWA 读原有的 KV[C、D]，Mamba 用刚得到的 D 后状态。</p></section>
+<details><summary>怎样把这套判断用到更长的前缀？</summary><p>采用共同恢复边界时，先对齐新旧请求得到共享前缀长度 L，再从最靠后的候选边界 k 往前检查。所有层都满足恢复条件的最大 k 就是 H，共享前缀重算 L − H 个 token。</p><p class="source">本例忽略块对齐，SWA 最多读取前两个历史 token。</p></details>
+<footer><a href="prefix-reuse.html">回看三种架构的单层动画</a><a href="v15 有效数据与缓存池分配.html">第 3 个问题 · 有效数据与缓存池分配</a><a href="https://yank000.github.io/hybrid_attention/mainstream_attention_arch.html">原文 · 注意力架构与前缀匹配</a></footer></main>
+<script>function prefixLesson(){
+  const old = [...'ABCDY'], fresh = [...'ABCDX'];
+  const scenarios = [
+    {name:'只留 C D 的 KV · B 检查点',kv:'CD',points:[2]},
+    {name:'补齐 A B 的 KV · B 检查点',kv:'ABCD',points:[2]},
+    {name:'只留 C D 的 KV · B、D 检查点',kv:'CD',points:[2,4]}
+  ];
+  const prefix=4;
+  const historyAt=k=>fresh.slice(Math.max(0,k-2),k);
+  const point=k=>k ? fresh[k-1]+' 后' : '起点';
+  function check(s,k){
+    const need=historyAt(k), missing=need.filter(t=>!s.kv.includes(t));
+    const state=k===0 || s.points.includes(k);
+    return {need,missing,state,ok:state && missing.length===0};
+  }
+  function frames(mode){
+    const s=scenarios[mode];
+    const list=[{kind:'match'}], audit=[];
+    for(const k of [...new Set([prefix,...s.points,0])].sort((a,b)=>b-a)){
+      const result=check(s,k);
+      const previous=audit.at(-1);
+      if(previous && previous.k-k>1 && k>0){
+        list.push({kind:'backtrack',from:previous.k,k,audit:[...audit]});
+      }
+      audit.push({k,...result});
+      list.push({kind:'check',k,audit:[...audit]});
+      if(result.ok){
+        for(let i=k;i<fresh.length;i++)list.push({kind:'token',k,i,audit:[...audit]});
+        break;
+      }
+    }
+    return list;
+  }
+  function matrixRow(name,tokens,style){
+    return `<div class="rowname">${name}</div>`+tokens.map((t,i)=>{
+      const [cls,label]=style(i);
+      if(name==='模型执行')return `<button type="button" class="tok ${cls}" data-position="${i}" aria-label="查看 ${t} 的执行情况" aria-current="${cls.includes(' now')?'step':'false'}">${t}<small>${label}</small></button>`;
+      return `<div class="tok ${cls}">${t}<small>${label}</small></div>`;
+    }).join('');
+  }
+  function architecture(s,f){
+    const executing=f.kind==='token',preview=f.kind==='match';
+    const i=executing?f.i:(f.k??prefix), t=fresh[i];
+    const past=historyAt(i), availability=check(s,i);
+    const state=i===0?'初始状态':point(i)+(executing && i!==f.k?'状态':'检查点');
+    const kvReady=executing || !availability.missing.length;
+    const stateReady=executing || availability.state;
+    const history=past.length?'KV['+past.join('、')+']':'历史窗口为空';
+    const tokenKV=s.kv.includes(t)?'旧 KV['+t+']':'KV['+t+']';
+    const kvSource=executing && past.length
+      ?(past.every(token=>s.kv.includes(token))?'旧请求保留':past.every(token=>!s.kv.includes(token))?'本次回放补齐':'旧 KV 与补齐的 KV')
+      :!kvReady?'缺 '+availability.missing.join('、'):past.length?'已保留':'无需历史 KV';
+    const stateSource=executing && i>f.k?'本次计算得到':i===0?'从起点开始':stateReady?'已保留':'缺少检查点';
+    const phase=executing?(i===prefix?'新算':'回放'):preview?'分叉位置':'首算候选';
+    function node(x,y,w,title,detail,style){
+      return `<g class="arch-node ${style}"><rect x="${x}" y="${y}" width="${w}" height="46" rx="6"/><text class="arch-name" x="${x+w/2}" y="${y+19}">${title}</text><text class="arch-note" x="${x+w/2}" y="${y+37}">${detail}</text></g>`;
+    }
+    function wire(path,available=true){
+      return `<path d="${path}" class="arch-wire ${executing?'flow':available?'':'unavailable'}"/>`;
+    }
+    return `<svg viewBox="0 0 416 262" role="img" aria-labelledby="arch-desc">
+      <title id="arch-desc">${phase} ${t}。SWA 读取${history}（${kvSource}）。Mamba 接收 SWA 输出和${state}（${stateSource}）。</title>
+      <defs><linearGradient id="arch-gold" x2="100%" y2="100%"><stop stop-color="#f9f5df"/><stop offset=".3" stop-color="#fffef8"/><stop offset=".65" stop-color="#f9f5df"/><stop offset="1" stop-color="#eadfb1"/></linearGradient><marker id="arch-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="context-stroke"/></marker></defs>
+      <text class="arch-tag" x="114" y="19">${phase} · ${t}</text>
+      ${wire('M114 27V47')}
+      ${node(30,50,168,'滑动窗口注意力','Q['+t+'] · '+tokenKV,'arch-swa'+(executing?' active':''))}
+      ${node(254,50,144,history,kvSource,'arch-store '+(kvReady?'ready':'missing'))}
+      ${wire('M253 73H201',kvReady)}
+      ${wire('M114 97V158')}
+      <text class="arch-note" x="214" y="123">SWA 输出[${t}]</text><text class="arch-note" x="214" y="141">即 Mamba 层输入</text>
+      ${node(30,161,168,'Mamba','更新隐状态与卷积历史','arch-mamba'+(executing?' active':''))}
+      ${node(254,161,144,state,stateSource,'arch-store '+(stateReady?'ready':'missing'))}
+      ${wire('M253 184H201',stateReady)}
+      ${wire('M114 208V232')}
+      <text class="arch-tag" x="114" y="253">${executing?'得到':'目标'} · ${t} 后状态</text>
+    </svg>`;
+  }
+  function render(mode,f){
+    const s=scenarios[mode], scan=f.kind==='check', backtrack=f.kind==='backtrack', running=f.kind==='token', k=f.k;
+    const test=check(s,k??0);
+    const mark=i=> k===0 && i===0?' start':i===k-1?' cut':'';
+    const reading=running?historyAt(f.i):test.need;
+    const inventoryTokens=fresh;
+    const inventory=inventoryTokens.map((t,i)=>{
+      const has=s.kv.includes(t);
+      const written=running && i>=k && i<=f.i;
+      const wanted=(scan || running) && reading.includes(t);
+      const rebuilt=written && !has && i<prefix;
+      const appearance=has?(wanted?'used':''):rebuilt?('rebuilt'+(wanted?' reading':'')):written?'new-kv':wanted?'absent missing':'absent';
+      const label=has?'旧 KV':rebuilt?'已补齐':written?'新写入':i===prefix?'待写':'缺';
+      return `<span class="chip ${appearance}">${t} · ${label}</span>`;
+    }).join('');
+    const snapshots=[2,3,4].map(n=>{
+      const has=s.points.includes(n);
+      return `<span class="chip ${has?'':'absent'} ${(scan||backtrack)&&n===k?(has?'used':'missing'):''}">${point(n)} · ${has?'有':'缺'}</span>`;
+    }).join('');
+    let swa='算 X 的历史窗口是 C、D。两份旧 KV 都已留存。',mamba='算 X 要用 D 后的完整状态（递推隐状态和短卷积历史）。';
+    if(backtrack){
+      swa='若从 B 后恢复，首算 C。C 的历史窗口是 A、B。';
+      mamba='D 后、C 后都没有检查点。向前找到的第一份检查点在 B 后。';
+    }else if(scan && k){
+      swa=`算 <strong>${fresh[k]}</strong> 要读 <b>${test.need.join('、')}</b> 的 KV。${test.missing.length?'缺 '+test.missing.join('、')+'。':'两份都在。'}`;
+      mamba=`算 <strong>${fresh[k]}</strong> 要从 <b>${point(k)}</b> 的隐状态和卷积历史起步。${test.state?'两项都在。':'该位置没有检查点。'}`;
+    }else if(scan){
+      swa='算 A 时历史窗口为空。';mamba='从模型的初始隐状态和空卷积历史开始。';
+    }else if(running){
+      const past=historyAt(f.i);
+      const t=fresh[f.i];
+      const window=past.length?'历史 KV['+past.join('、')+'] 和':'';
+      const ownKV=s.kv.includes(t)?'已有的 KV['+t+']':(f.i<prefix?'刚补齐的':'新写入的')+' KV['+t+']';
+      swa=`<b>Q[${t}]</b> 读${window}${ownKV} → <b>SWA 输出[${t}]</b>。`;
+      const stateSource=f.i===0?'初始状态':f.i===k?point(k)+'检查点':point(f.i)+'状态';
+      mamba=`<b>SWA 输出[${t}]</b> → Mamba 层输入[${t}]。用这份输入把<b>${stateSource}</b>推进到<b>${point(f.i+1)}状态</b>。`;
+    }
+    const left=`<div class="block"><div class="cap">滑动窗口注意力（SWA）<small>${running?"当前 KV":"旧请求保留的 KV"}</small></div><div class="chips">${inventory}</div><div class="readout">${swa}</div></div>
+      <div class="block"><div class="cap">Mamba 层<small>旧请求保留的完整检查点</small></div><div class="chips">${snapshots}</div><div class="readout">${mamba}</div><p class="sub">旧请求在 A 后也未保存检查点。</p></div>`;
+    // Compare both request rows at the fork. During recovery follow the new request.
+    const focusIndex=running?f.i:((scan||backtrack)?k:prefix);
+    function requestRow(isOld){
+      return (i)=>{
+        const focused=i===focusIndex && (!isOld || f.kind==='match');
+        let label=i<prefix?'相同':'分叉';
+        if(!isOld){
+          if(backtrack && i===f.from)label='原候选';
+          if(focused && (scan||backtrack))label=backtrack?'新候选':'首算候选';
+        }
+        return [(i<prefix?'match':'')+mark(i)+(focused?' corresponding':''),label];
+      };
+    }
+    let rows=matrixRow('旧请求',old,requestRow(true))+matrixRow('新请求',fresh,requestRow(false));
+    rows+=matrixRow('模型执行',fresh,i=>{
+      let cls='',label=(scan||backtrack)?'未执行':'待定';
+      if(running || (scan && test.ok)){
+        if(i<k){cls='skip';label='跳过'}
+        else if(running && i<=f.i){cls=i<prefix?'replay':'new';label=i<prefix?'回放':'新算'}
+        else label='待算';
+      }
+      return [cls+mark(i)+(running&&i===f.i?' now focusIn':''),label];
+    });
+    const right=`<div class="matrix">${rows}</div>`;
+    const path=(f.audit||[]).map(a=>point(a.k)).join(' → ');
+    let title,formula,caption;
+    if(f.kind==='match'){
+      title='先找出共享的 token';formula='共享前缀长度 L = 4，因此 H ≤ 4。';
+      caption='A、B、C、D 相同，第 5 个位置分叉。先检查 D 后能否直接算 X。H 是两层都可以跳过的 token 数。';
+    }else if(backtrack){
+      title='寻找上一个检查点 · 首算候选 X → C';
+      formula='D 后缺检查点 → C 后也缺 → B 后有检查点';
+      caption='若能从 D 后恢复，紧接着算的是 X。现在退到 B 后，紧接 B 的是 C，所以高亮移到 C。下一步才检查 SWA 能否从 C 接上，此时尚未执行任何 token。';
+    }else if(scan){
+      title='边界检查 · '+path;
+      if(!test.ok && k===prefix){
+        formula='k = 4　·　X 可读 KV[C、D]　·　Mamba 缺 D 后检查点';
+        caption='X 是分叉后的第一个 token。若想直接算 X，两层都要能从 D 后恢复。这里缺了 Mamba 的状态，下一步向前找它保存过的检查点。';
+      }else if(!test.ok){
+        formula='k = 2　·　SWA 缺 KV[A、B]　·　Mamba 有 B 后检查点';
+        caption='旧 KV[C] 只提供 C 自己的 key 和 value。要算出 C 的 SWA 输出，还得读 A、B 的 KV。下一步检查起点，首算候选变为 A。';
+      }else{
+        formula=`采用${point(k)}　·　H = ${k}　·　从 ${fresh[k]} 开始算`;
+        caption=k===0?'A 的历史窗口为空，Mamba 使用初始状态。两层从 A 回放到 D，再新算 X。':
+          k===2?'SWA 可以读取 A、B 的旧 KV，Mamba 可以从 B 后检查点继续。两层跳过 A、B，依次处理 C、D、X。':
+          'SWA 可以读取 C、D 的旧 KV，Mamba 可以从 D 后检查点继续。共享的四个 token 都能跳过。';
+      }
+    }else{
+      title=(f.i===prefix?'新算 X':'回放 '+fresh[f.i])+'　·　边界检查 '+path;
+      formula=`H = ${k}　·　跳过 ${fresh.slice(0,k).join(" ") || "0 个"}　·　回放 ${fresh.slice(k,prefix).join(" ") || "0 个"}（L − H = ${prefix-k}）　·　新算 X`;
+      caption=f.i===prefix?'X 用旧 KV[C、D] 读取 SWA 历史，并从 D 后的 Mamba 状态继续。':
+        s.kv.includes(fresh[f.i])?`旧 KV[${fresh[f.i]}] 可以沿用。此步仍要算出 SWA 输出[${fresh[f.i]}]，因为旧请求没有留下对应的 Mamba 层输入。`:
+        `为后续窗口补齐 KV[${fresh[f.i]}]，同时推进 Mamba 状态。`;
+    }
+    return {architecture:architecture(s,f),left,right,title,formula,caption};
+  }
+  return {modes:scenarios.map(s=>s.name),frames,render,preserve:false};
+}
+function player(lesson){
+  const get=id=>document.getElementById(id);
+  let mode=0, sequence=lesson.frames(mode), step=0, timer;
+  const buttons=lesson.modes.map((name,i)=>{
+    const b=document.createElement('button'); b.className='mode'; b.textContent=name;
+    b.onclick=()=>{stop();mode=i;sequence=lesson.frames(mode);if(!lesson.preserve)step=0;draw()};
+    get('modes').append(b);return b;
+  });
+  function draw(){
+    const view=lesson.render(mode,sequence[step]);
+    get('architecture').innerHTML=view.architecture;get('left').innerHTML=view.left;get('right').innerHTML=view.right;
+    get('phase').textContent=view.title;get('formula').textContent=view.formula;get('caption').textContent=view.caption;
+    get('scrub').max=sequence.length-1;get('scrub').value=step;
+    get('scrub').setAttribute('aria-valuetext',view.title);
+    get('tick').textContent=(step+1)+' / '+sequence.length;
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(mode===i)));
+    get('prev').disabled=step===0;get('next').disabled=step===sequence.length-1;
+    if(step===sequence.length-1)stop();
+  }
+  function stop(){
+    clearInterval(timer);timer=null;get('play').setAttribute('aria-label','播放');get('play').title='播放';
+  }
+  function seek(i){stop();step=Math.max(0,Math.min(sequence.length-1,i));draw()}
+  get('right').addEventListener('click',event=>{
+    const token=event.target.closest('button[data-position]');
+    if(!token)return;
+    const i=Number(token.dataset.position);
+    const execution=sequence.findIndex(f=>f.kind==='token' && f.i===i);
+    const boundary=sequence.findIndex(f=>f.kind==='check' && f.audit.at(-1).ok);
+    seek(execution>=0?execution:boundary);
+    get('right').querySelector('[data-position="'+i+'"]').focus({preventScroll:true});
+  });
+  get('play').onclick=()=>{
+    if(timer){stop();return}
+    if(step===sequence.length-1){step=0;draw()}
+    get('play').setAttribute('aria-label','暂停');get('play').title='暂停';
+    timer=setInterval(()=>{step++;draw()},2400);
+  };
+  get('prev').onclick=()=>seek(step-1);get('next').onclick=()=>seek(step+1);get('reset').onclick=()=>seek(0);
+  get('scrub').oninput=e=>seek(Number(e.target.value));
+  draw();
+}
+player(prefixLesson());</script></body></html>
